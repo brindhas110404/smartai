@@ -1,53 +1,32 @@
-import { auth } from "@clerk/nextjs";
 import { NextResponse } from "next/server";
-import OpenAI from 'openai';
-import { ChatCompletionMessage } from 'openai/resources/chat/index.mjs';
-import { increaseApiLimit , checkApiLimit } from "@/lib/api-limit";
-import { checkSubscription } from "@/lib/subscription";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+import { runText, sanitizeMessages } from "@/lib/ai/text";
+import { MODELS } from "@/lib/ai/models";
+import { requireCredit, spendCredit } from "@/lib/guard";
+import { trackUsage } from "@/lib/usage";
 
-const instructionMessage: ChatCompletionMessage = {
-  role: "assistant",
-  content: "You are a code generator. You must answer only in markdown code snippets. Use code comments for explanations.",
-};
-
-export async function POST(
-  req: Request
-) {
+export async function POST(req: Request) {
   try {
-    const { userId } = auth();
+    const guard = await requireCredit();
+    if (!guard.ok) return guard.response;
+
     const body = await req.json();
-    const { messages  } = body;
+    const messages = sanitizeMessages(body.messages);
 
-    if (!userId) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    if (!messages) {
+    if (messages.length === 0) {
       return new NextResponse("Messages are required", { status: 400 });
     }
 
-    const freeTrial = await checkApiLimit();
-    const isPro = await checkSubscription();
+    const result = await trackUsage(
+      { userId: guard.userId, tool: "code", model: MODELS.text },
+      () => runText("code", messages),
+      (r) => r.usage
+    );
 
-    if (!freeTrial && !isPro) {
-      return new NextResponse ("Free trial has ended.", {status:403});
-    }
-
-    const response = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo",
-      messages: [instructionMessage, ...messages]
-    });
-
-    if(!isPro) {
-      await increaseApiLimit();
-    }
-    return NextResponse.json(response.choices[0].message);
+    await spendCredit(guard.isPro);
+    return NextResponse.json(result.message);
   } catch (error) {
-    console.log('[CODE_ERROR]', error);
+    console.log("[CODE_ERROR]", error);
     return new NextResponse("Internal Error", { status: 500 });
   }
-};
+}

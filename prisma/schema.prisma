@@ -25,3 +25,19 @@ model UserSubscription {
   stripePriceId String? @map(name: "stripe_price_id")
   stripeCurrentPeriodEnd DateTime? @map(name :"stripe_current_period_end")
 }
+
+// One row per AI request, used for the Usage dashboard.
+model UsageLog {
+  id               String   @id @default(cuid())
+  userId           String
+  tool             String   // conversation | code | image | voice | vision | assistant-router
+  model            String
+  latencyMs        Int
+  promptTokens     Int?
+  completionTokens Int?
+  success          Boolean  @default(true)
+  routedBy         String?  // "assistant" when the smart router chose this tool
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

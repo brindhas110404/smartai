@@ -35,19 +35,19 @@ export const FreeCounter = ({
 
     return (
         <div className="px-2">
-            <Card className="bg-white/10 border-0">
-                <CardContent className="py-6">
-                    <div className="text-center text-sm text-white mb-4 space-y-2">
-                        <p>
-                            {apiLimitCount} / {MAX_FREE_COUNTS} Free Generations
+            <Card className="bg-white/[0.06] border border-white/10 text-white">
+                <CardContent className="py-5">
+                    <div className="text-sm mb-4 space-y-2">
+                        <p className="tabular-nums">
+                            {apiLimitCount} of {MAX_FREE_COUNTS} free requests used
                         </p>
-                        <Progress className="h-3"
+                        <Progress className="h-2 bg-white/10"
                         value={(apiLimitCount / MAX_FREE_COUNTS) * 100 }>
                         </Progress>
                     </div>
                     <Button onClick={proModal.onOpen} className="w-full" variant="premium">
-                        Upgrade
-                        <Zap className="w-4 h-4 ml-2 fill-white"/>
+                        Upgrade to Pro
+                        <Zap className="w-4 h-4 ml-2 fill-current"/>
                     </Button>
                 </CardContent>
             </Card>

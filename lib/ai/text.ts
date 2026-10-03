@@ -1,0 +1,53 @@
+import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+
+import { gemini } from "./gemini";
+import { MODELS } from "./models";
+
+export type TextMode = "chat" | "code";
+
+const SYSTEM_PROMPTS: Record<TextMode, string> = {
+  chat: "You are SmartAI, a helpful assistant. Answer clearly and concisely. Use markdown when it helps readability.",
+  code: "You are a code generator. Answer only in markdown code snippets. Use code comments for explanations.",
+};
+
+export interface IncomingMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export async function runText(mode: TextMode, messages: IncomingMessage[]) {
+  const response = await gemini.chat.completions.create({
+    model: MODELS.text,
+    messages: [
+      { role: "system", content: SYSTEM_PROMPTS[mode] },
+      ...(messages as ChatCompletionMessageParam[]),
+    ],
+  });
+
+  return {
+    message: {
+      role: "assistant" as const,
+      content: response.choices[0]?.message?.content ?? "",
+    },
+    model: MODELS.text,
+    usage: {
+      promptTokens: response.usage?.prompt_tokens,
+      completionTokens: response.usage?.completion_tokens,
+    },
+  };
+}
+
+// Keep only well-formed messages and cap history so requests stay small.
+export function sanitizeMessages(raw: unknown, maxMessages = 20): IncomingMessage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (m): m is IncomingMessage =>
+        !!m &&
+        (m.role === "user" || m.role === "assistant") &&
+        typeof m.content === "string" &&
+        m.content.trim().length > 0
+    )
+    .slice(-maxMessages)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
+}

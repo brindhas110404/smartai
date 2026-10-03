@@ -1,5 +1,9 @@
+"use client";
+
 import { SignUp } from "@clerk/nextjs";
- 
+
+import { useClerkAppearance } from "@/hooks/use-clerk-appearance";
+
 export default function Page() {
-  return <SignUp />;
+  return <SignUp appearance={useClerkAppearance()} />;
 }

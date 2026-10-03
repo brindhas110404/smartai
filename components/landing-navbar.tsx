@@ -1,35 +1,61 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { Montserrat } from "next/font/google";
-import Image from "next/image";
+import { Github } from "lucide-react";
 import Link from "next/link";
 
-import { cn } from "@/lib/utils";
+import { Wordmark } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemedUserButton } from "@/components/themed-user-button";
 import { Button } from "./ui/button";
 
-const font = Montserrat({
-  weight: "600",
-  subsets: ["latin"],
-});
+export const REPO_URL = "https://github.com/brindhas110404/smartai";
 
 export const LandingNabvbar = () => {
   const { isSignedIn } = useAuth();
 
   return (
-    <nav className="p-4 bg-transparent flex items-center justify-between">
-      <Link href="/" className="flex items-center">
-        <div className="relative h-8 w-8 mr-4">
-          <Image fill src="/logo.png" alt="Logo" />
-        </div>
-        <h1 className={cn("text-2xl font-bold text-white", font.className)}>SmartAI</h1>
+    <nav className="px-4 sm:px-6 py-4 flex items-center justify-between gap-x-4" aria-label="Main">
+      <Link href="/" aria-label="SmartAI home">
+        <Wordmark />
       </Link>
-      <div className="flex items-center gap-x-2">
+      <div className="flex items-center gap-x-1 sm:gap-x-2">
+        <Link href="#tools" className="hidden sm:block px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          Tools
+        </Link>
+        <Link href="#how-it-works" className="hidden md:block px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          How it works
+        </Link>
+        <Link href="#pricing" className="hidden md:block px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          Pricing
+        </Link>
+        <a
+          href={REPO_URL}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Source code on GitHub"
+          className="hidden sm:block p-2 text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <Github className="w-5 h-5" />
+        </a>
+        <ThemeToggle />
+        {!isSignedIn && (
+          <Link href="/sign-in">
+            <Button variant="ghost" className="rounded-full px-3 sm:px-4">
+              Log in
+            </Button>
+          </Link>
+        )}
         <Link href={isSignedIn ? "/dashboard" : "/sign-up"}>
-          <Button variant="outline" className="rounded-full">
-            Get Started
+          <Button className="rounded-full" variant={isSignedIn ? "outline" : "default"}>
+            {isSignedIn ? "Open dashboard" : "Sign up"}
           </Button>
         </Link>
+        {isSignedIn && (
+          <div className="ml-1 flex items-center" title="You're signed in">
+            <ThemedUserButton />
+          </div>
+        )}
       </div>
     </nav>
   );

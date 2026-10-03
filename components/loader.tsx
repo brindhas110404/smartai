@@ -1,18 +1,8 @@
-import Image from "next/image"
+import { LogoMark } from "@/components/logo";
 
-export const Loader = () => {
-  return (
-    <div className="h-full flex flex-col gap-y-4 items-center justify-center">
-      <div className="w-10 h-10 relative animate-spin">
-        <Image
-          alt="Logo"
-          src="/logo.png"
-          fill
-        />
-      </div>
-      <p className="text-sm text-muted-foreground">
-        SmartAI is thinking...
-      </p>
-    </div>
-  );
-};
+export const Loader = ({ label = "Working on it…" }: { label?: string }) => (
+  <div className="h-full flex flex-col gap-y-3 items-center justify-center" role="status" aria-live="polite">
+    <LogoMark className="h-10 w-10 animate-pulse text-foreground" />
+    <p className="text-sm text-muted-foreground">{label}</p>
+  </div>
+);

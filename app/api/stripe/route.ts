@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { auth, currentUser } from "@clerk/nextjs";
 import { NextResponse } from "next/server";
 
@@ -42,7 +44,7 @@ export async function GET() {
             line_items: [
                 {
                     price_data: {
-                        currency: "INR",
+                        currency: "usd",
                         product_data: {
                             name: "SmartAI Pro",
                             description: "Unlimited AI Generations",

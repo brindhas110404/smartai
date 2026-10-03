@@ -30,7 +30,7 @@ export const SubscriptionButton: FC<SubscriptionButtonProps> = ({ isPro = false 
   return (
     <Button disabled={loading} variant={isPro ? "default" : "premium"} onClick={onClick}>
       {isPro ? "Manage Subscription" : "Upgrade to Pro"}
-      {!isPro && <Zap className="w-4 h-4 ml-2 fill-white" />}
+      {!isPro && <Zap className="w-4 h-4 ml-2 fill-current" />}
     </Button>
   );
 };

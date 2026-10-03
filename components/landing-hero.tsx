@@ -2,35 +2,38 @@
 
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import TypewriterComponent from "typewriter-effect";
 
+import { SwitchboardDemo } from "@/components/switchboard-demo";
 import { Button } from "./ui/button";
 
 export const LandingHero = () => {
   const { isSignedIn } = useAuth();
+
   return (
-    <div className="text-white font-bold py-36 text-center space-y-5">
-      <div className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl space-y-5 font-extrabold">
-        <h1>The Best AI Tool for</h1>
-        <div className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
-          <TypewriterComponent
-            options={{
-              strings: ["Chatbot.", "Image Generation.", "Music Generation.", "Code Generation.", "Video Generation."],
-              autoStart: true,
-              loop: true,
-            }}
-          />
+    <section className="px-4 sm:px-6 pt-10 pb-20 md:pt-16 md:pb-28 grid gap-12 lg:grid-cols-[1fr_1.05fr] lg:items-center">
+      <div className="space-y-6 max-w-xl">
+        <h1 className="text-[2.6rem] leading-[1.05] sm:text-6xl font-extrabold tracking-[-0.03em]">
+          Ask once. SmartAI picks the route.
+        </h1>
+        <p className="text-lg text-muted-foreground leading-relaxed">
+          Chat, code, images, voice, and vision in one workspace. A planner model reads each request and sends it to
+          the right tool, or chains several together.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Link href={isSignedIn ? "/assistant" : "/sign-up"}>
+            <Button variant="premium" size="lg" className="w-full sm:w-auto rounded-full px-7">
+              {isSignedIn ? "Open Smart Assistant" : "Start for free"}
+            </Button>
+          </Link>
+          <Link href="#tools">
+            <Button variant="outline" size="lg" className="w-full sm:w-auto rounded-full px-7">
+              See all tools
+            </Button>
+          </Link>
         </div>
+        <p className="text-sm text-muted-foreground">Free to try. No credit card required.</p>
       </div>
-      <div className="text-sm md:text-xl font-light text-zinc-400">Create content using the power of AI.</div>
-      <div>
-        <Link href={isSignedIn ? "/dashboard" : "/sign-up"}>
-          <Button variant="premium" className="md:textlg p-4 md:p-6 rounded-full font-semibold">
-            Start Generating For Free
-          </Button>
-        </Link>
-      </div>
-      <div className="text-zinc-400 text-xs md:text-sm font-normal">No credit card required. Cancel anytime.</div>
-    </div>
+      <SwitchboardDemo />
+    </section>
   );
 };

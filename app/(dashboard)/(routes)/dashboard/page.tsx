@@ -1,89 +1,91 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import { ArrowRight, Code, ImageIcon, MessageSquare, Music, VideoIcon } from "lucide-react";
+import { useUser } from "@clerk/nextjs";
+import { ArrowUpRight, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
-
-const tools = [
-  {
-    label: "Conversation",
-    icon: MessageSquare,
-    color: "text-violet-500",
-    bgColor: "bg-violet-500/10",
-    href: "/conversation"
-  },
-
-  {
-    label: "Image Generation",
-    icon: ImageIcon,
-    color: "text-pink-700",
-    bgColor: "bg-pink-700/10",
-    href: "/image"
-  },
-
-  {
-    label: "Video Generation",
-    icon: VideoIcon,
-    color: "text-orange-700",
-    bgColor: "bg-orange-700/10",
-    href: "/video"
-  },
-
-  {
-    label: "Music Generation",
-    icon: Music,
-    color: "text-emerald-500",
-    bgColor: "bg-emerald-500/10",
-    href: "/music"
-  },
-
-  {
-    label: "Code Generation",
-    icon: Code,
-    color: "text-green-700",
-    bgColor: "bg-green-700/10",
-    href: "/code"
-  }
-]
+import { Button } from "@/components/ui/button";
+import { TOOLS } from "@/lib/tools";
+import { cn } from "@/lib/utils";
 
 const DashboardPage = () => {
   const router = useRouter();
+  const { user } = useUser();
+  const [prompt, setPrompt] = useState("");
+  const tools = TOOLS.filter((t) => t.href !== "/assistant");
 
   return (
-    <div>
-      <div className="mb-8 space-y-4">
-        <h2 className="text-2xl md:text-4xl font-bold text-center">
-          Explore The Power of AI
-        </h2>
-        <p className="text-muted-foreground font-light text-sm
-        md:text-lg text-center">
-          Chat With The Smartest AI - Experience The Power of AI
-        </p>
-      </div>
-      <div className="px-4 md:px-20 lg:px-32 space-y-4">
+    <div className="px-4 lg:px-8 max-w-5xl space-y-10">
+      <section className="rounded-2xl bg-ink text-white dark:bg-card dark:border p-6 sm:p-8 space-y-5">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            {user?.firstName ? `What should we make, ${user.firstName}?` : "What should we make?"}
+          </h1>
+          <p className="text-white/60 mt-1.5 text-sm">
+            Type anything. The Smart Assistant picks the tool, or chains a few.
+          </p>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (prompt.trim()) router.push(`/assistant?prompt=${encodeURIComponent(prompt.trim())}`);
+          }}
+          className="flex flex-col sm:flex-row gap-2 rounded-xl bg-white/[0.06] border border-white/10 p-2 pl-4 focus-within:ring-2 focus-within:ring-signal/60"
+        >
+          <Sparkles className="hidden sm:block h-5 w-5 self-center text-signal shrink-0" aria-hidden="true" />
+          <input
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Write a haiku about Mondays and read it aloud"
+            aria-label="Ask the Smart Assistant"
+            className="flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-white/40"
+          />
+          <Button type="submit" variant="premium" disabled={!prompt.trim()}>
+            Ask the assistant
+          </Button>
+        </form>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-3">Or open a tool</h2>
+        <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {tools.map((tool) => (
-            <Card
-              onClick={() => router.push(tool.href)} 
-              key={tool.href}
-              className="p-4 border-black/5 flex items-center
-              justify-between hover:shadow-md transition cursor-pointer"
-            >
-            <div className="flex items-center gap-x-4">
-              <div className={cn("p-2 w-fit rounded-md", tool.bgColor)}>
-                  <tool.icon className={cn("w-8 h-8", tool.color)} />
-              </div>
-              <div className="font-semibold">
-                {tool.label}
-              </div>
-            </div>
-            <ArrowRight className="w-5 h-5" />
-            </Card>
+            <li key={tool.href}>
+              <Link
+                href={tool.href}
+                className="group flex h-full items-start gap-3 rounded-xl border bg-card p-4 hover:border-foreground/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className={cn("p-2 rounded-lg shrink-0", tool.bgColor)}>
+                  <tool.icon className={cn("w-5 h-5", tool.color)} aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{tool.label}</div>
+                  <p className="text-sm text-muted-foreground">{tool.description}</p>
+                </div>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+              </Link>
+            </li>
           ))}
-      </div>
+        </ul>
+      </section>
+
+      <p className="text-sm text-muted-foreground">
+        Press <kbd className="rounded border bg-muted px-1.5 text-xs">⌘K</kbd> or{" "}
+        <kbd className="rounded border bg-muted px-1.5 text-xs">Ctrl K</kbd> anywhere to jump between tools. See your
+        activity on the{" "}
+        <Link href="/usage" className="underline underline-offset-4 hover:text-foreground">
+          Usage
+        </Link>{" "}
+        page, or manage your plan in{" "}
+        <Link href="/settings" className="underline underline-offset-4 hover:text-foreground">
+          Settings
+        </Link>
+        .
+      </p>
     </div>
-  )
-}
+  );
+};
 
 export default DashboardPage;

@@ -1,33 +1,36 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
-import './globals.css'
-import { ClerkProvider } from '@clerk/nextjs'
-import { ModalProvider } from '@/components/modal-provider'
-import { ToasterProvider } from '@/components/toaster-provider'
-import { CrispProvider } from '@/components/crisp-provider'
+import type { Metadata } from "next";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import { ClerkProvider } from "@clerk/nextjs";
 
-const inter = Inter({ subsets: ['latin'] })
+import "./globals.css";
+import { CrispProvider } from "@/components/crisp-provider";
+import { ModalProvider } from "@/components/modal-provider";
+import { ThemeProvider } from "@/components/theme-provider";
+import { ToasterProvider } from "@/components/toaster-provider";
+import { CommandMenu } from "@/components/command-menu";
+
+const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
 
 export const metadata: Metadata = {
-  title: 'SmartAI',
-  description: 'AI Platform',
-}
+  title: "SmartAI",
+  description: "One AI workspace: ask once and a router sends your request to the right model.",
+};
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider>
-      <html lang="en">
+      <html lang="en" suppressHydrationWarning>
         <CrispProvider />
-        <body className={inter.className}>
-          <ModalProvider />
+        <body className={`${sans.variable} ${display.variable}`}>
+          <ThemeProvider>
+            <ModalProvider />
             <ToasterProvider />
-          {children}
-          </body>
+            <CommandMenu />
+            {children}
+          </ThemeProvider>
+        </body>
       </html>
     </ClerkProvider>
-  )
+  );
 }
