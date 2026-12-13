@@ -1,6 +1,6 @@
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
-import { gemini } from "./gemini";
+import { createWithFallback } from "./gemini";
 import { MODELS } from "./models";
 
 export type TextMode = "chat" | "code";
@@ -16,20 +16,23 @@ export interface IncomingMessage {
 }
 
 export async function runText(mode: TextMode, messages: IncomingMessage[]) {
-  const response = await gemini.chat.completions.create({
-    model: MODELS.text,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPTS[mode] },
-      ...(messages as ChatCompletionMessageParam[]),
-    ],
-  });
+  const { response, model } = await createWithFallback(
+    {
+      model: MODELS.text,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPTS[mode] },
+        ...(messages as ChatCompletionMessageParam[]),
+      ],
+    },
+    MODELS.fallback
+  );
 
   return {
     message: {
       role: "assistant" as const,
       content: response.choices[0]?.message?.content ?? "",
     },
-    model: MODELS.text,
+    model,
     usage: {
       promptTokens: response.usage?.prompt_tokens,
       completionTokens: response.usage?.completion_tokens,

@@ -1,8 +1,9 @@
 // Central place for every model SmartAI calls, so swapping a provider is a one-line change.
 export const MODELS = {
-  text: "gemini-3.5-flash", // chat + code (Gemini free tier)
+  text: "gemini-3.8-flash", // chat + code (Gemini free tier)
   router: "gemini-3.5-flash-lite", // fast, cheap classifier for the Assistant
-  vision: "gemini-3.5-flash", // image understanding
+  vision: "gemini-3.8-flash", // image understanding
+  fallback: "gemini-3.5-flash-lite", // used when the main model is busy (503) or rate-limited (429)
   image: "@cf/black-forest-labs/flux-1-schnell", // Cloudflare Workers AI
   speech: "@cf/myshell-ai/melotts", // Cloudflare Workers AI text-to-speech
 } as const;
