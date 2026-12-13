@@ -1,6 +1,5 @@
 "use client";
 
-import axios from "axios";
 import type { LucideIcon } from "lucide-react";
 import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -41,6 +40,7 @@ export const ChatTool = ({ kind, title, description, icon, iconColor, bgColor, p
   const clear = useToolStore((s) => s.clear);
   const [prompt, setPrompt] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   usePromptFromUrl(setPrompt);
@@ -54,14 +54,41 @@ export const ChatTool = ({ kind, title, description, icon, iconColor, bgColor, p
     const userMessage: ChatMessage = { role: "user", content: text.trim() };
     const history = [...messages, userMessage];
 
+    let replyStarted = false;
     try {
       setIsLoading(true);
       setMessages(history);
       setPrompt("");
-      const response = await axios.post(`/api/${kind}`, { messages: history });
-      setMessages((current) => [...current, { role: "assistant", content: response.data.content ?? "" }]);
+      const response = await fetch(`/api/${kind}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+      });
+      if (!response.ok || !response.body) {
+        // Same shape as an axios error, so requestErrorMessage and the 403 check still work.
+        throw { response: { status: response.status, data: await response.text() } };
+      }
+
+      // Show the reply as it streams in.
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let reply = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        reply += decoder.decode(value, { stream: true });
+        const snapshot = reply;
+        if (!replyStarted) {
+          replyStarted = true;
+          setIsStreaming(true);
+          setMessages((current) => [...current, { role: "assistant", content: snapshot }]);
+        } else {
+          setMessages((current) => [...current.slice(0, -1), { role: "assistant", content: snapshot }]);
+        }
+      }
+      if (!replyStarted) throw { response: { status: 500 } };
     } catch (error: any) {
-      setMessages((current) => current.slice(0, -1));
+      setMessages((current) => current.slice(0, replyStarted ? -2 : -1));
       setPrompt(text);
       if (error?.response?.status === 403) {
         proModal.onOpen();
@@ -70,6 +97,7 @@ export const ChatTool = ({ kind, title, description, icon, iconColor, bgColor, p
       }
     } finally {
       setIsLoading(false);
+      setIsStreaming(false);
       router.refresh();
     }
   };
@@ -139,7 +167,7 @@ export const ChatTool = ({ kind, title, description, icon, iconColor, bgColor, p
               </div>
             )
           )}
-          {isLoading && (
+          {isLoading && !isStreaming && (
             <div className="py-6">
               <Loader label={kind === "code" ? "Writing code…" : "Thinking…"} />
             </div>

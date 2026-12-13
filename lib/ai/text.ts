@@ -1,6 +1,6 @@
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
-import { createWithFallback } from "./gemini";
+import { createWithFallback, gemini } from "./gemini";
 import { MODELS } from "./models";
 
 export type TextMode = "chat" | "code";
@@ -53,4 +53,29 @@ export function sanitizeMessages(raw: unknown, maxMessages = 20): IncomingMessag
     )
     .slice(-maxMessages)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
+}
+
+// Streams the answer token by token so the reply appears immediately.
+// Falls back to the backup model if the main one is busy (503) or rate-limited (429).
+export async function streamText(mode: TextMode, messages: IncomingMessage[]) {
+  const params = {
+    model: MODELS.text,
+    messages: [
+      { role: "system" as const, content: SYSTEM_PROMPTS[mode] },
+      ...(messages as ChatCompletionMessageParam[]),
+    ],
+    stream: true as const,
+  };
+  try {
+    return { stream: await gemini.chat.completions.create(params), model: MODELS.text };
+  } catch (error: any) {
+    if (error?.status === 503 || error?.status === 429) {
+      console.log(`[GEMINI_FALLBACK] ${MODELS.text} returned ${error.status}; retrying with ${MODELS.fallback}`);
+      return {
+        stream: await gemini.chat.completions.create({ ...params, model: MODELS.fallback }),
+        model: MODELS.fallback,
+      };
+    }
+    throw error;
+  }
 }

@@ -34,7 +34,14 @@ export async function requireCredit(): Promise<GuardResult> {
     return { ok: false, response: new NextResponse("Unauthorized", { status: 401 }) };
   }
 
-  if (await isRateLimited(userId)) {
+  // Run the three database checks at once instead of one after another.
+  const [rateLimited, freeTrial, isPro] = await Promise.all([
+    isRateLimited(userId),
+    checkApiLimit(),
+    checkSubscription(),
+  ]);
+
+  if (rateLimited) {
     return {
       ok: false,
       response: new NextResponse("Too many requests. Wait a minute and try again.", {
@@ -44,7 +51,6 @@ export async function requireCredit(): Promise<GuardResult> {
     };
   }
 
-  const [freeTrial, isPro] = await Promise.all([checkApiLimit(), checkSubscription()]);
 
   if (!freeTrial && !isPro) {
     return { ok: false, response: new NextResponse("Free trial has ended.", { status: 403 }) };
@@ -54,8 +60,8 @@ export async function requireCredit(): Promise<GuardResult> {
 }
 
 // Free users spend one credit per successful request; Pro users are unlimited.
-export async function spendCredit(isPro: boolean) {
+export async function spendCredit(isPro: boolean, userId?: string) {
   if (!isPro) {
-    await increaseApiLimit();
+    await increaseApiLimit(userId);
   }
 }

@@ -3,8 +3,8 @@ import { auth } from "@clerk/nextjs";
 import prismadb from "@/lib/prismadb";
 import { MAX_FREE_COUNTS } from "@/constants";
 
-export const increaseApiLimit = async () => {
-    const { userId } = auth();
+export const increaseApiLimit = async (knownUserId?: string) => {
+    const userId = knownUserId ?? auth().userId;
 
     if (!userId) {
         return;
