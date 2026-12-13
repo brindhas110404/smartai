@@ -12,7 +12,7 @@ The whole stack runs on free tiers: Gemini for text and vision, Cloudflare Worke
 | Conversation | Multi-turn chat with markdown answers | Gemini Flash |
 | Code Generation | Code answers in markdown blocks | Gemini Flash |
 | Image Generation | One to four images per prompt | FLUX.1 schnell on Cloudflare Workers AI |
-| Voice | Text-to-speech in six languages | MeloTTS on Cloudflare Workers AI |
+| Voice | Text-to-speech in English and Spanish | Deepgram Aura on Cloudflare Workers AI |
 | Vision | Upload an image and ask about it (resized in the browser first) | Gemini Flash |
 | Usage | Per-user calls, tokens, latency, success rate, and recent requests | Postgres via Prisma |
 

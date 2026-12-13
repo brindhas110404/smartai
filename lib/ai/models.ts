@@ -5,5 +5,6 @@ export const MODELS = {
   vision: "gemini-3.8-flash", // image understanding
   fallback: "gemini-3.5-flash-lite", // used when the main model is busy (503) or rate-limited (429)
   image: "@cf/black-forest-labs/flux-1-schnell", // Cloudflare Workers AI
-  speech: "@cf/myshell-ai/melotts", // Cloudflare Workers AI text-to-speech
+  speech: "@cf/deepgram/aura-2-en", // Cloudflare Workers AI text-to-speech (English)
+  speechEs: "@cf/deepgram/aura-2-es", // Spanish voice (MeloTTS was retired on Cloudflare in Nov 2026)
 } as const;

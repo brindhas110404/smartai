@@ -45,7 +45,7 @@ export const TOOLS: ToolInfo[] = [
   },
   {
     label: "Voice",
-    description: "Turn text into natural speech in six languages.",
+    description: "Turn text into natural speech in English or Spanish.",
     href: "/voice",
     icon: Mic,
     color: "text-emerald-500",

@@ -20,15 +20,11 @@ import { ExamplePrompts } from "@/components/example-prompts";
 const LANGUAGES = [
   { value: "en", label: "English" },
   { value: "es", label: "Spanish" },
-  { value: "fr", label: "French" },
-  { value: "zh", label: "Chinese" },
-  { value: "ja", label: "Japanese" },
-  { value: "ko", label: "Korean" },
 ];
 
 const MAX_CHARS = 1000;
 
-const EXAMPLES = ["Welcome to SmartAI, your all-in-one AI workspace.", "Hola, ¿cómo estás hoy?", "Bonjour et bienvenue."];
+const EXAMPLES = ["Welcome to SmartAI, your all-in-one AI workspace.", "Hola, ¿cómo estás hoy?", "Thanks for trying SmartAI. Have a great day!"];
 
 const VoicePage = () => {
   const router = useRouter();
@@ -67,7 +63,7 @@ const VoicePage = () => {
     <div>
       <Heading
         title="Voice"
-        description="Turn text into natural speech in six languages."
+        description="Turn text into natural speech in English or Spanish."
         icon={Mic}
         iconColor="text-emerald-500"
         bgColor="bg-emerald-500/10"
