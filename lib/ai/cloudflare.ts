@@ -16,6 +16,8 @@ export async function runCloudflareModel(model: string, input: Record<string, un
         "Content-Type": "application/json",
       },
       body: JSON.stringify(input),
+      // Fail fast with a clear error instead of hitting the 60-second function limit.
+      signal: AbortSignal.timeout(20_000),
     }
   );
 

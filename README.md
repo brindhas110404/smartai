@@ -9,11 +9,11 @@ The whole stack runs on free tiers: Gemini for text and vision, Cloudflare Worke
 | Tool | What it does | Provider / model |
 |---|---|---|
 | Smart Assistant | Plans up to three chained steps across chat, code, image, and voice | Gemini Flash-Lite (planner) + the chosen tools |
-| Conversation | Multi-turn chat with markdown answers | Gemini Flash |
-| Code Generation | Code answers in markdown blocks | Gemini Flash |
+| Conversation | Multi-turn chat with markdown answers | Gemini Flash-Lite |
+| Code Generation | Code answers in markdown blocks | Gemini Flash-Lite |
 | Image Generation | One to four images per prompt | FLUX.1 schnell on Cloudflare Workers AI |
 | Voice | Text-to-speech in English and Spanish | Deepgram Aura on Cloudflare Workers AI |
-| Vision | Upload an image and ask about it (resized in the browser first) | Gemini Flash |
+| Vision | Upload an image and ask about it (resized in the browser first) | Gemini Flash-Lite |
 | Usage | Per-user calls, tokens, latency, success rate, and recent requests | Postgres via Prisma |
 
 Also included:
