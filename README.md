@@ -4,18 +4,22 @@ An AI workspace built with Next.js 14. Users can chat, generate code, create ima
 
 The whole stack runs on free tiers: Gemini for text and vision, Cloudflare Workers AI for images and speech, Neon for Postgres, and Stripe in test mode for subscriptions.
 
-Text, code, planning and vision calls go through my [LLM gateway](https://github.com/brindhas110404/llm-gateway), which falls back from Gemini Flash-Lite to Gemini Flash to Groq when a provider is down or rate-limited. If the gateway itself cannot answer within 20 seconds (for example while its free host wakes up), SmartAI calls Gemini directly, so the app never depends on it to work.
+Text, code, planning and vision calls go through my [LLM gateway](https://github.com/brindhas110404/llm-gateway), which falls back from Gemini Flash-Lite to Gemini Flash to Groq when a provider is down or rate-limited. If the gateway itself cannot answer within 20 seconds (for example while its free host wakes up), SmartAI calls Gemini directly, so the app never depends on it to work. You can watch SmartAI's live traffic on the gateway's [dashboard](https://llm-gateway-z6fa.onrender.com/dashboard).
+
+![SmartAI sends one Smart Assistant prompt; the LLM gateway dashboard counts two requests, the planner and the answer](docs/smartai-gateway-live.gif)
+
+*Recorded live on 2026-12-22: one Smart Assistant prompt in SmartAI (right) shows up as two requests on the gateway's dashboard (left), the plan and then the answer.*
 
 ## Features
 
 | Tool | What it does | Provider / model |
 |---|---|---|
-| Smart Assistant | Plans up to three chained steps across chat, code, image, and voice | Gemini Flash-Lite (planner) + the chosen tools |
-| Conversation | Multi-turn chat with markdown answers | Gemini Flash-Lite |
-| Code Generation | Code answers in markdown blocks | Gemini Flash-Lite |
+| Smart Assistant | Plans up to three chained steps across chat, code, image, and voice | Gemini Flash-Lite via the LLM gateway (planner) + the chosen tools |
+| Conversation | Multi-turn chat with markdown answers | Gemini Flash-Lite via the LLM gateway (backups: Gemini Flash, Groq) |
+| Code Generation | Code answers in markdown blocks | Gemini Flash-Lite via the LLM gateway (backups: Gemini Flash, Groq) |
 | Image Generation | One to four images per prompt | FLUX.1 schnell on Cloudflare Workers AI |
 | Voice | Text-to-speech in English and Spanish | Deepgram Aura on Cloudflare Workers AI |
-| Vision | Upload an image and ask about it (resized in the browser first) | Gemini Flash-Lite |
+| Vision | Upload an image and ask about it (resized in the browser first) | Gemini Flash-Lite via the LLM gateway (backup: Gemini Flash) |
 | Usage | Per-user calls, tokens, latency, success rate, and recent requests | Postgres via Prisma |
 
 Also included:
