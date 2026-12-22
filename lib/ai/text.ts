@@ -50,10 +50,16 @@ export function sanitizeMessages(raw: unknown, maxMessages = 20): IncomingMessag
     .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
 }
 
+// Asks for token counts in the last chunk, so streamed answers show tokens on the Usage page.
+// Gemini and Groq both send them (checked 2026-12-22) and the gateway passes them through.
+// The installed openai package predates this option in its types, but sends it as given.
+const STREAM_USAGE = { stream_options: { include_usage: true } };
+
 // Streams the answer token by token so the reply appears immediately. Provider fallback
 // (and, without the gateway, the retry on the backup Gemini model) happens in ./llm.
 export async function streamText(mode: TextMode, messages: IncomingMessage[]) {
   return stream("default", {
+    ...STREAM_USAGE,
     messages: [
       { role: "system" as const, content: SYSTEM_PROMPTS[mode] },
       ...(messages as ChatCompletionMessageParam[]),

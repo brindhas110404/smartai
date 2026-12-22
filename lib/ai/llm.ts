@@ -20,6 +20,18 @@ const GATEWAY_URL = process.env.LLM_GATEWAY_URL?.replace(/\/+$/, "");
 // something is wrong. A full answer must be complete, and Gemini can take several seconds.
 const STREAM_START_TIMEOUT_MS = 8_000;
 const FULL_ANSWER_TIMEOUT_MS = 15_000;
+// The Smart Assistant's plan is short and Groq answers in under 1 s, so 5 s is plenty.
+export const PLAN_TIMEOUT_MS = 5_000;
+
+// After the gateway times out or cannot be reached, it is probably asleep. Skip it for a
+// minute so the next step of the same request does not wait for it again. The request that
+// timed out has already started waking it, so traffic goes back to it after the pause.
+const SKIP_AFTER_TIMEOUT_MS = 60_000;
+let gatewaySkipUntil = 0;
+
+function gatewayAvailable(): boolean {
+  return gateway !== null && Date.now() >= gatewaySkipUntil;
+}
 const GATEWAY_KEY = process.env.LLM_GATEWAY_KEY;
 
 export const gateway =
@@ -50,16 +62,22 @@ function shouldBypassGateway(error: any): boolean {
 }
 
 function logBypass(error: any) {
+  if (error?.status === undefined) gatewaySkipUntil = Date.now() + SKIP_AFTER_TIMEOUT_MS;
   console.log(`[GATEWAY_BYPASS] ${error?.status ?? error?.name ?? "error"}; calling Gemini directly`);
 }
 
 // Non-streaming completion. `model` in the result names what answered, for usage logs:
 // "gateway/<provider>" through the gateway, or the Gemini model name when direct.
-export async function complete(route: Route, params: Params, directModel: string = MODELS.text) {
-  if (gateway) {
+export async function complete(
+  route: Route,
+  params: Params,
+  directModel: string = MODELS.text,
+  timeoutMs: number = FULL_ANSWER_TIMEOUT_MS
+) {
+  if (gateway && gatewayAvailable()) {
     try {
       const { data, response } = await gateway.chat.completions
-        .create({ ...params, model: route, stream: false })
+        .create({ ...params, model: route, stream: false }, { timeout: timeoutMs })
         .withResponse();
       return { response: data, model: `gateway/${response.headers.get("x-gateway-provider") ?? "unknown"}` };
     } catch (error: any) {
@@ -77,7 +95,7 @@ export async function stream(
   params: StreamParams,
   directModel: string = MODELS.text
 ): Promise<{ stream: Stream<ChatCompletionChunk>; model: string }> {
-  if (gateway) {
+  if (gateway && gatewayAvailable()) {
     try {
       const { data, response } = await gateway.chat.completions
         .create({ ...params, model: route, stream: true }, { timeout: STREAM_START_TIMEOUT_MS })

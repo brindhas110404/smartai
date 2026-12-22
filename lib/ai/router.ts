@@ -1,6 +1,6 @@
 import type { AssistantTool } from "@/lib/assistant-types";
 
-import { complete } from "./llm";
+import { complete, PLAN_TIMEOUT_MS } from "./llm";
 import { MODELS } from "./models";
 
 export const ROUTABLE_TOOLS: AssistantTool[] = ["conversation", "code", "image", "voice"];
@@ -35,7 +35,8 @@ For "image", input is a visual description. For "voice", input is the exact text
 
 // Asks a small, fast model for a plan of one to three tool calls. The gateway's "fast"
 // route tries Groq first (about 0.6 s per plan, against 2-5 s for Gemini, measured with
-// scripts/compare-planner.mjs), then Gemini Flash-Lite.
+// scripts/compare-planner.mjs), then Gemini Flash-Lite. If the gateway has not answered
+// within 5 s (for example while its free host wakes up), the plan comes from Gemini directly.
 export async function planRequest(prompt: string) {
   const { response, model } = await complete(
     "fast",
@@ -46,7 +47,8 @@ export async function planRequest(prompt: string) {
         { role: "user", content: prompt },
       ],
     },
-    MODELS.router
+    MODELS.router,
+    PLAN_TIMEOUT_MS
   );
 
   return {
