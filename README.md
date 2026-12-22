@@ -14,7 +14,7 @@ Text, code, planning and vision calls go through my [LLM gateway](https://github
 
 | Tool | What it does | Provider / model |
 |---|---|---|
-| Smart Assistant | Plans up to three chained steps across chat, code, image, and voice | Groq gpt-oss-120b via the LLM gateway as the planner (Gemini Flash-Lite as backup) + the chosen tools |
+| Smart Assistant | Plans up to three chained steps across chat, code, image, and voice | Groq gpt-oss-120b via the LLM gateway as the planner (Gemini Flash-Lite as backup; a repeated prompt's plan comes from the gateway's cache) + the chosen tools |
 | Conversation | Multi-turn chat with markdown answers | Gemini Flash-Lite via the LLM gateway (backups: Gemini Flash, Groq) |
 | Code Generation | Code answers in markdown blocks | Gemini Flash-Lite via the LLM gateway (backups: Gemini Flash, Groq) |
 | Image Generation | One to four images per prompt | FLUX.1 schnell on Cloudflare Workers AI |
@@ -67,6 +67,8 @@ The planner only has to return a short JSON plan, so speed matters more than siz
 ![Terminal output of scripts/compare-planner.mjs: the default route gets 5 of 6 plans right with a 4.7 s median; the fast route gets 6 of 6 with a 0.6 s median](docs/planner-benchmark.png)
 
 The planner now uses the `fast` route, so a Smart Assistant request starts its first step about 4 seconds sooner. One run of six prompts on 2026-12-22, so it is a small sample. During that run Gemini Flash-Lite was overloaded, so the gateway served the `default` route from Gemini Flash instead, and one request timed out when Flash stalled. That is part of the result: it shows the gateway falling back, and why a fast first choice helps. Run `node scripts/compare-planner.mjs` (with `LLM_GATEWAY_URL` and `LLM_GATEWAY_KEY` in `.env.local`) to repeat it.
+
+The gateway also caches the `fast` route for an hour, so the same prompt asked again gets its plan back without a model call (measured in the gateway's README: 603 ms on the first request, 3 ms on a repeat).
 
 ## Architecture
 
