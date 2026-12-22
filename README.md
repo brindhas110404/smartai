@@ -4,7 +4,7 @@ An AI workspace built with Next.js 14. Users can chat, generate code, create ima
 
 The whole stack runs on free tiers: Gemini for text and vision, Cloudflare Workers AI for images and speech, Neon for Postgres, and Stripe in test mode for subscriptions.
 
-Text, code, planning and vision calls go through my [LLM gateway](https://github.com/brindhas110404/llm-gateway), which falls back from Gemini Flash-Lite to Gemini Flash to Groq when a provider is down or rate-limited. If the gateway itself cannot answer within 20 seconds (for example while its free host wakes up), SmartAI calls Gemini directly, so the app never depends on it to work. You can watch SmartAI's live traffic on the gateway's [dashboard](https://llm-gateway-z6fa.onrender.com/dashboard).
+Text, code, planning and vision calls go through my [LLM gateway](https://github.com/brindhas110404/llm-gateway), which falls back from Gemini Flash-Lite to Gemini Flash to Groq when a provider is down or rate-limited. If the gateway itself cannot answer in time (8 seconds for a streamed reply to start, 15 seconds for a full answer, for example while its free host wakes up), SmartAI calls Gemini directly, so the app never depends on it to work. You can watch SmartAI's live traffic on the gateway's [dashboard](https://llm-gateway-z6fa.onrender.com/dashboard).
 
 ![SmartAI sends one Smart Assistant prompt; the LLM gateway dashboard counts two requests, the planner and the answer](docs/smartai-gateway-live.gif)
 

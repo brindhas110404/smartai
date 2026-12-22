@@ -14,6 +14,12 @@ import { MODELS } from "./models";
 // (Gemini Flash-Lite, then Gemini Flash, then Groq), rate-limits, and records usage.
 // Without those variables, SmartAI calls Gemini directly as before.
 const GATEWAY_URL = process.env.LLM_GATEWAY_URL?.replace(/\/+$/, "");
+
+// How long to wait for the gateway before calling Gemini directly.
+// A stream only has to start: the first words normally arrive in 1-3 s, so 8 s means
+// something is wrong. A full answer must be complete, and Gemini can take several seconds.
+const STREAM_START_TIMEOUT_MS = 8_000;
+const FULL_ANSWER_TIMEOUT_MS = 15_000;
 const GATEWAY_KEY = process.env.LLM_GATEWAY_KEY;
 
 export const gateway =
@@ -21,9 +27,9 @@ export const gateway =
     ? new OpenAI({
         baseURL: `${GATEWAY_URL}/v1`,
         apiKey: GATEWAY_KEY,
-        // The free gateway host sleeps when idle and can take ~50 s to wake. Rather than
-        // keep a user waiting that long, give up after 20 s and call Gemini directly.
-        timeout: 20_000,
+        // The free gateway host can sleep when idle and take ~50 s to wake. Rather than keep
+        // a user waiting that long, give up early and call Gemini directly (see the limits below).
+        timeout: FULL_ANSWER_TIMEOUT_MS,
         maxRetries: 0,
       })
     : null;
@@ -74,7 +80,7 @@ export async function stream(
   if (gateway) {
     try {
       const { data, response } = await gateway.chat.completions
-        .create({ ...params, model: route, stream: true })
+        .create({ ...params, model: route, stream: true }, { timeout: STREAM_START_TIMEOUT_MS })
         .withResponse();
       return { stream: data, model: `gateway/${response.headers.get("x-gateway-provider") ?? "unknown"}` };
     } catch (error: any) {
