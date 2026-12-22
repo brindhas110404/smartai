@@ -32,7 +32,9 @@ export async function logUsage(entry: UsageEntry) {
 export async function trackUsage<T>(
   meta: { userId: string; tool: ToolName; model: string; routedBy?: string },
   fn: () => Promise<T>,
-  getTokens?: (result: T) => { promptTokens?: number; completionTokens?: number }
+  // Returns token counts, and optionally the model that actually answered (with the gateway
+  // this can differ from the one planned, e.g. a backup provider).
+  getTokens?: (result: T) => { promptTokens?: number; completionTokens?: number; model?: string }
 ): Promise<T> {
   const started = Date.now();
   try {

@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     const result = await trackUsage(
       { userId: guard.userId, tool: "vision", model: MODELS.vision },
       () => askAboutImage(image, prompt),
-      (r) => r.usage
+      (r) => ({ ...r.usage, model: r.model })
     );
 
     await spendCredit(guard.isPro);

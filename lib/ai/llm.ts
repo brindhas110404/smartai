@@ -35,7 +35,7 @@ export const gateway =
     : null;
 
 // Gateway routes, defined in the gateway's providers.yaml.
-export type Route = "default" | "vision";
+export type Route = "default" | "fast" | "vision";
 
 type Params = Omit<ChatCompletionCreateParamsNonStreaming, "model" | "stream">;
 type StreamParams = Omit<ChatCompletionCreateParamsStreaming, "model" | "stream">;

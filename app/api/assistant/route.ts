@@ -21,7 +21,7 @@ async function runStep(userId: string, tool: AssistantTool, input: string): Prom
       const r = await trackUsage(
         { ...meta, tool, model: MODELS.text },
         () => runText(tool === "code" ? "code" : "chat", [{ role: "user", content: input }]),
-        (res) => res.usage
+        (res) => ({ ...res.usage, model: res.model })
       );
       return { tool, input, type: "text", content: r.message.content };
     }
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       ({ plan } = await trackUsage(
         { userId, tool: "assistant-router", model: MODELS.router },
         () => planRequest(text),
-        (r) => r.usage
+        (r) => ({ ...r.usage, model: r.model })
       ));
     } catch (error) {
       console.log("[ASSISTANT_ROUTER_ERROR]", error);
@@ -67,9 +67,16 @@ export async function POST(req: Request) {
     const steps: AssistantStep[] = [];
     let lastText: string | undefined;
 
+    // A single text step needs no rewrite, so it gets the user's own words. The planner's
+    // rewrite is only used to split a chain ("write a haiku and read it aloud") into steps.
+    const singleTextStep =
+      plan.steps.length === 1 && (plan.steps[0].tool === "conversation" || plan.steps[0].tool === "code");
+
     for (const planned of plan.steps) {
       // For media steps, the "text" passed forward is what they were asked to make.
-      const input = resolveInput(planned.input, lastText ?? steps.at(-1)?.input) || text;
+      const input = singleTextStep
+        ? text
+        : resolveInput(planned.input, lastText ?? steps.at(-1)?.input) || text;
       const step = await runStep(userId, planned.tool, input);
       steps.push(step);
       lastText = step.type === "text" ? step.content : input;

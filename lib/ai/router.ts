@@ -33,10 +33,12 @@ Reply with JSON only, no markdown:
 
 For "image", input is a visual description. For "voice", input is the exact text to speak.`;
 
-// Asks a small, fast model for a plan of one to three tool calls.
+// Asks a small, fast model for a plan of one to three tool calls. The gateway's "fast"
+// route tries Groq first (about 0.6 s per plan, against 2-5 s for Gemini, measured with
+// scripts/compare-planner.mjs), then Gemini Flash-Lite.
 export async function planRequest(prompt: string) {
-  const { response } = await complete(
-    "default",
+  const { response, model } = await complete(
+    "fast",
     {
       response_format: { type: "json_object" },
       messages: [
@@ -49,6 +51,7 @@ export async function planRequest(prompt: string) {
 
   return {
     plan: parsePlan(response.choices[0]?.message?.content, prompt),
+    model,
     usage: {
       promptTokens: response.usage?.prompt_tokens,
       completionTokens: response.usage?.completion_tokens,
