@@ -30,6 +30,10 @@ Also included:
 - An animated landing-page demo of the router
 - Clerk authentication, a free-tier limit per user, and Stripe checkout, billing portal, and webhooks for a Pro plan
 
+## How a request flows
+
+![How a Smart Assistant request flows: SmartAI checks the free limit, Groq plans the steps through the gateway's fast route, chat and code go through the gateway's default route (Gemini Flash-Lite, then Gemini Flash, then Groq), images and voice go to Cloudflare, and every call is logged in Neon. If the gateway is silent for 8 seconds (stream) or 15 seconds (full answer), SmartAI calls Gemini directly.](docs/request-flow.svg)
+
 ## How the Smart Assistant plans and routes requests
 
 ```mermaid
