@@ -1,11 +1,11 @@
-import { createWithFallback } from "./gemini";
+import { complete } from "./llm";
 import { MODELS } from "./models";
 
 // Answers a question about an uploaded image (sent as a data URL).
 export async function askAboutImage(imageDataUrl: string, question: string) {
-  const { response, model } = await createWithFallback(
+  const { response, model } = await complete(
+    "vision",
     {
-      model: MODELS.vision,
       messages: [
         {
           role: "user",
@@ -16,7 +16,7 @@ export async function askAboutImage(imageDataUrl: string, question: string) {
         },
       ],
     },
-    MODELS.fallback
+    MODELS.vision
   );
 
   return {

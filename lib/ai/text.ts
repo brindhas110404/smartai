@@ -1,7 +1,6 @@
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
-import { createWithFallback, gemini } from "./gemini";
-import { MODELS } from "./models";
+import { complete, stream } from "./llm";
 
 export type TextMode = "chat" | "code";
 
@@ -16,16 +15,12 @@ export interface IncomingMessage {
 }
 
 export async function runText(mode: TextMode, messages: IncomingMessage[]) {
-  const { response, model } = await createWithFallback(
-    {
-      model: MODELS.text,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPTS[mode] },
-        ...(messages as ChatCompletionMessageParam[]),
-      ],
-    },
-    MODELS.fallback
-  );
+  const { response, model } = await complete("default", {
+    messages: [
+      { role: "system", content: SYSTEM_PROMPTS[mode] },
+      ...(messages as ChatCompletionMessageParam[]),
+    ],
+  });
 
   return {
     message: {
@@ -55,27 +50,13 @@ export function sanitizeMessages(raw: unknown, maxMessages = 20): IncomingMessag
     .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
 }
 
-// Streams the answer token by token so the reply appears immediately.
-// Falls back to the backup model if the main one is busy (503) or rate-limited (429).
+// Streams the answer token by token so the reply appears immediately. Provider fallback
+// (and, without the gateway, the retry on the backup Gemini model) happens in ./llm.
 export async function streamText(mode: TextMode, messages: IncomingMessage[]) {
-  const params = {
-    model: MODELS.text,
+  return stream("default", {
     messages: [
       { role: "system" as const, content: SYSTEM_PROMPTS[mode] },
       ...(messages as ChatCompletionMessageParam[]),
     ],
-    stream: true as const,
-  };
-  try {
-    return { stream: await gemini.chat.completions.create(params), model: MODELS.text };
-  } catch (error: any) {
-    if (error?.status === 503 || error?.status === 429) {
-      console.log(`[GEMINI_FALLBACK] ${MODELS.text} returned ${error.status}; retrying with ${MODELS.fallback}`);
-      return {
-        stream: await gemini.chat.completions.create({ ...params, model: MODELS.fallback }),
-        model: MODELS.fallback,
-      };
-    }
-    throw error;
-  }
+  });
 }

@@ -1,6 +1,6 @@
 import type { AssistantTool } from "@/lib/assistant-types";
 
-import { gemini } from "./gemini";
+import { complete } from "./llm";
 import { MODELS } from "./models";
 
 export const ROUTABLE_TOOLS: AssistantTool[] = ["conversation", "code", "image", "voice"];
@@ -35,14 +35,17 @@ For "image", input is a visual description. For "voice", input is the exact text
 
 // Asks a small, fast model for a plan of one to three tool calls.
 export async function planRequest(prompt: string) {
-  const response = await gemini.chat.completions.create({
-    model: MODELS.router,
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: ROUTER_PROMPT },
-      { role: "user", content: prompt },
-    ],
-  });
+  const { response } = await complete(
+    "default",
+    {
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: ROUTER_PROMPT },
+        { role: "user", content: prompt },
+      ],
+    },
+    MODELS.router
+  );
 
   return {
     plan: parsePlan(response.choices[0]?.message?.content, prompt),

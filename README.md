@@ -4,6 +4,8 @@ An AI workspace built with Next.js 14. Users can chat, generate code, create ima
 
 The whole stack runs on free tiers: Gemini for text and vision, Cloudflare Workers AI for images and speech, Neon for Postgres, and Stripe in test mode for subscriptions.
 
+Text, code, planning and vision calls go through my [LLM gateway](https://github.com/brindhas110404/llm-gateway), which falls back from Gemini Flash-Lite to Gemini Flash to Groq when a provider is down or rate-limited. If the gateway itself cannot answer within 20 seconds (for example while its free host wakes up), SmartAI calls Gemini directly, so the app never depends on it to work.
+
 ## Features
 
 | Tool | What it does | Provider / model |
@@ -53,7 +55,10 @@ flowchart LR
     Next --> Clerk[Clerk auth]
     Next --> API[API routes]
     API --> Guard[lib/guard: auth + free limit / Pro]
-    API --> Gemini[Gemini API]
+    API --> GW[LLM gateway]
+    GW --> Gemini[Gemini API]
+    GW --> Groq[Groq]
+    API -. if the gateway is unreachable .-> Gemini
     API --> CF[Cloudflare Workers AI]
     API --> DB[(Neon Postgres via Prisma)]
     API --> Stripe
@@ -61,7 +66,7 @@ flowchart LR
 
 | Path | Purpose |
 |---|---|
-| `lib/ai/` | Provider clients and one module per capability (text, image, speech, vision, router). Models are configured in `lib/ai/models.ts`. |
+| `lib/ai/` | Provider clients and one module per capability (text, image, speech, vision, router). `llm.ts` sends text and vision calls through the gateway with a direct-Gemini fallback. Models are configured in `lib/ai/models.ts`. |
 | `lib/guard.ts` | Shared auth and credit check used by every AI route |
 | `lib/usage.ts` | `trackUsage()` wraps each AI call and records latency, tokens, and success |
 | `lib/tools.ts` | Single list of tools used by the sidebar, dashboard, command menu, and landing page |
@@ -108,7 +113,8 @@ Put the printed `whsec_...` value in `STRIPE_WEBHOOK_SECRET` and restart the dev
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Authentication |
 | `NEXT_PUBLIC_CLERK_*_URL` | Clerk sign-in/up pages and redirects |
 | `DATABASE_URL`, `DIRECT_URL` | Neon pooled and direct connection strings |
-| `GEMINI_API_KEY` | Chat, code, vision, and routing |
+| `GEMINI_API_KEY` | Chat, code, vision, and routing (directly, or as the fallback when the gateway is unreachable) |
+| `LLM_GATEWAY_URL`, `LLM_GATEWAY_KEY` | Optional: send text and vision calls through the LLM gateway |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Image generation and text-to-speech |
 | `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` | Subscriptions |
 | `NEXT_PUBLIC_CRISP_WEBSITE_ID` | Optional support chat widget |
