@@ -29,7 +29,7 @@ Also included:
 - Light and dark themes, with a navy and amber design system and a custom logo
 - A command menu (Ctrl/Cmd + K) to jump to any page or send a question to the Assistant
 - Tool results that stay put while you move between pages (chat history also survives a refresh)
-- An animated landing-page demo of the router
+- An animated landing-page demo of the agent choosing tools
 - Clerk authentication, a free-tier limit per user, and Stripe checkout, billing portal, and webhooks for a Pro plan
 
 ## How a request flows

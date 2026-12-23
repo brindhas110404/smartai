@@ -14,7 +14,7 @@ const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-disp
 
 export const metadata: Metadata = {
   title: "SmartAI",
-  description: "One AI workspace: ask once and a router sends your request to the right model.",
+  description: "One AI workspace: ask once and an agent picks the tools, checks each result, and chains them.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

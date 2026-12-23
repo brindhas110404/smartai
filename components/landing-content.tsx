@@ -9,12 +9,12 @@ import { cn } from "@/lib/utils";
 
 const STEPS = [
   {
-    title: "Plan",
-    body: "A small, fast Gemini model reads your prompt and returns a JSON plan: one tool, or up to three in a chain.",
+    title: "Decide",
+    body: "An agent model on Groq reads your prompt. It answers directly, or calls a tool: code, image, or voice.",
   },
   {
-    title: "Run",
-    body: "Each step calls its tool. Text from one step feeds the next, so “write a poem and read it aloud” just works.",
+    title: "Check and chain",
+    body: "It sees each tool's result before the next step, up to three tools, so “write a poem and read it aloud” just works.",
   },
   {
     title: "Record",

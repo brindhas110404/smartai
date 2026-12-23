@@ -38,7 +38,7 @@ const wire = (i: number) => `M ${IN_X} ${IN_Y} C ${IN_X + 120} ${IN_Y}, ${PORT_X
 
 type Phase = "typing" | "routing" | "done";
 
-// Animated "switchboard": a prompt is typed, then the planner lights the route it would take.
+// Animated "switchboard": a prompt is typed, then the agent lights the tools it would call.
 export const SwitchboardDemo = () => {
   const [scenario, setScenario] = useState(0);
   const [typed, setTyped] = useState(0);
@@ -93,7 +93,7 @@ export const SwitchboardDemo = () => {
   return (
     <figure
       className="rounded-2xl border border-wire/40 bg-ink dark:bg-card dark:border-white/10 text-white shadow-[0_30px_80px_-30px_hsl(var(--ink)/0.6)] overflow-hidden"
-      aria-label="Animated example of SmartAI routing prompts to tools"
+      aria-label="Animated example of the SmartAI agent choosing tools for prompts"
     >
       <div className="border-b border-white/10 px-5 py-4">
         <p className="text-xs text-white/50 mb-1.5">Prompt</p>
@@ -178,7 +178,7 @@ export const SwitchboardDemo = () => {
             ? `Chained: ${route.map((r) => PORTS[r].label).join(", then ")}`
             : `Routed to ${PORTS[route[0]].label}`
           : phase === "routing"
-          ? "Planning the route…"
+          ? "Choosing tools…"
           : "Waiting for the prompt…"}
       </figcaption>
     </figure>
