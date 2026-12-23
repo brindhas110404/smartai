@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 
 import { generateImage } from "@/lib/ai/image";
+import { describeTrace, runAgent } from "@/lib/ai/agent";
 import { MODELS } from "@/lib/ai/models";
-import { fallbackPlan, planRequest, resolveInput, type RoutePlan } from "@/lib/ai/router";
 import { synthesizeSpeech } from "@/lib/ai/speech";
 import { runText } from "@/lib/ai/text";
 import type { AssistantStep, AssistantTool } from "@/lib/assistant-types";
 import { requireCredit, spendCredit } from "@/lib/guard";
-import { trackUsage } from "@/lib/usage";
+import { logUsage, trackUsage } from "@/lib/usage";
 
 export const maxDuration = 60;
 
-// Runs one planned step and returns its output.
+// Runs one tool for the agent and returns its output.
 async function runStep(userId: string, tool: AssistantTool, input: string): Promise<AssistantStep> {
   const meta = { userId, routedBy: "assistant" };
 
@@ -38,7 +38,8 @@ async function runStep(userId: string, tool: AssistantTool, input: string): Prom
   }
 }
 
-// Smart Assistant: plan with a small model, then run up to three chained tools.
+// Smart Assistant: an agent loop (lib/ai/agent.ts). The model answers directly or calls tools,
+// sees each result, and decides the next step, with at most 3 tool calls.
 // One request costs one credit no matter how many steps it takes.
 export async function POST(req: Request) {
   try {
@@ -52,39 +53,41 @@ export async function POST(req: Request) {
     const text = prompt.trim().slice(0, 4000);
     const userId = guard.userId;
 
-    let plan: RoutePlan;
+    let steps: AssistantStep[] = [];
+    let reason = "";
+    let fallback = false;
     try {
-      ({ plan } = await trackUsage(
-        { userId, tool: "assistant-router", model: MODELS.router },
-        () => planRequest(text),
-        (r) => ({ ...r.usage, model: r.model })
-      ));
+      const result = await runAgent(
+        text,
+        (tool, input) => runStep(userId, tool, input),
+        // Each model turn is logged like any other call, under the Assistant's own label.
+        (usage) =>
+          logUsage({
+            userId,
+            tool: "assistant-router",
+            model: usage.model,
+            latencyMs: usage.latencyMs,
+            success: true,
+            promptTokens: usage.promptTokens,
+            completionTokens: usage.completionTokens,
+          })
+      );
+      steps = result.steps;
+      reason = describeTrace(result);
     } catch (error) {
-      console.log("[ASSISTANT_ROUTER_ERROR]", error);
-      plan = fallbackPlan(text);
+      console.log("[ASSISTANT_AGENT_ERROR]", error);
     }
 
-    const steps: AssistantStep[] = [];
-    let lastText: string | undefined;
-
-    // A single text step needs no rewrite, so it gets the user's own words. The planner's
-    // rewrite is only used to split a chain ("write a haiku and read it aloud") into steps.
-    const singleTextStep =
-      plan.steps.length === 1 && (plan.steps[0].tool === "conversation" || plan.steps[0].tool === "code");
-
-    for (const planned of plan.steps) {
-      // For media steps, the "text" passed forward is what they were asked to make.
-      const input = singleTextStep
-        ? text
-        : resolveInput(planned.input, lastText ?? steps.at(-1)?.input) || text;
-      const step = await runStep(userId, planned.tool, input);
-      steps.push(step);
-      lastText = step.type === "text" ? step.content : input;
+    // If the agent failed, or ended without anything to show, answer as a plain conversation.
+    if (steps.length === 0) {
+      steps = [await runStep(userId, "conversation", text)];
+      reason = "Answered as a conversation (the agent could not finish).";
+      fallback = true;
     }
 
     await spendCredit(guard.isPro);
 
-    return NextResponse.json({ reason: plan.reason, fallback: plan.fallback, steps });
+    return NextResponse.json({ reason, fallback, steps });
   } catch (error) {
     console.log("[ASSISTANT_ERROR]", error);
     return new NextResponse("Internal Error", { status: 500 });

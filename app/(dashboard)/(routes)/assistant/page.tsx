@@ -86,7 +86,14 @@ const StepOutput = ({ step, index, total }: { step: AssistantStep; index: number
           <Image src={step.content} alt={step.input} fill className="object-cover" />
         </div>
       )}
-      {step.type === "audio" && <audio controls className="w-full max-w-md" src={step.content} />}
+      {step.type === "audio" && (
+        <div className="space-y-2">
+          <audio controls className="w-full max-w-md" src={step.content} />
+          <div className="rounded-xl border bg-card px-4 py-3">
+            <Markdown>{step.input}</Markdown>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -127,7 +134,7 @@ const AssistantPage = () => {
     <div>
       <Heading
         title="Smart Assistant"
-        description="Ask once. SmartAI plans the steps, picks the tools, and chains them together."
+        description="Ask once. An agent picks the tools, checks each result, and chains them until the job is done."
         icon={Sparkles}
         iconColor="text-signal"
         bgColor="bg-signal/10"

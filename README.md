@@ -14,7 +14,7 @@ Text, code, planning and vision calls go through my [LLM gateway](https://github
 
 | Tool | What it does | Provider / model |
 |---|---|---|
-| Smart Assistant | Plans up to three chained steps across chat, code, image, and voice | Groq gpt-oss-120b via the LLM gateway as the planner (Gemini Flash-Lite as backup; a repeated prompt's plan comes from the gateway's cache) + the chosen tools |
+| Smart Assistant | An agent: answers directly or calls tools (code, image, voice), sees each result, and decides the next step, with up to 3 tool calls | Groq gpt-oss-120b via the LLM gateway (Gemini Flash-Lite as backup) + the tools it calls |
 | Conversation | Multi-turn chat with markdown answers | Gemini Flash-Lite via the LLM gateway (backups: Gemini Flash, Groq) |
 | Code Generation | Code answers in markdown blocks | Gemini Flash-Lite via the LLM gateway (backups: Gemini Flash, Groq) |
 | Image Generation | One to four images per prompt | FLUX.1 schnell on Cloudflare Workers AI |
@@ -32,30 +32,15 @@ Also included:
 
 ## How a request flows
 
-![How a Smart Assistant request flows: SmartAI checks the free limit, Groq plans the steps through the gateway's fast route, chat and code go through the gateway's default route (Gemini Flash-Lite, then Gemini Flash, then Groq), images and voice go to Cloudflare, and every call is logged in Neon. If the gateway is silent for 8 seconds (stream) or 15 seconds (full answer), SmartAI calls Gemini directly.](docs/request-flow.svg)
+![How a Smart Assistant request flows: SmartAI checks the free limit, an agent on Groq (through the gateway's fast route) answers or calls tools in a loop, chat and code go through the gateway's default route (Gemini Flash-Lite, then Gemini Flash, then Groq), images and voice go to Cloudflare, and every call is logged in Neon. If the gateway is silent for 8 seconds (stream) or 15 seconds (full answer), SmartAI calls Gemini directly.](docs/request-flow.svg)
 
-## How the Smart Assistant plans and routes requests
+## How the Smart Assistant works: from a planner to an agent
 
-```mermaid
-flowchart LR
-    A[Prompt] --> B[Planner: Groq via the gateway returns a JSON plan]
-    B --> S1[Step 1]
-    S1 -->|"{previous}"| S2[Step 2]
-    S2 -->|"{previous}"| S3[Step 3]
-    S1 & S2 & S3 --- T[Conversation / Code / Image / Voice]
-    B -.->|invalid or failed| C[Single conversation step]
-    B & S1 & S2 & S3 --> H[(UsageLog)]
-```
+### Version 1: plan first, then run
 
-1. The planner gets a short system prompt and replies with `{ steps: [{ tool, input }], reason }`. Most requests are one step; chains are capped at three.
-2. The plan is validated: unknown tools are dropped, the step count is capped, and malformed JSON or a planner error falls back to one conversation step, so the user always gets an answer.
-3. Steps run in order. A later step can write `{previous}` in its input to receive the text the step before it produced.
-4. The UI draws the route that was taken and shows each step's output, with a link to open that step in its own tool.
-5. Every call, including the planner, is written to `UsageLog` with the model that actually answered (for example `gateway/groq-gpt-oss`, or a backup provider); tool calls are marked `routedBy: "assistant"`. A request costs one credit regardless of its step count.
+A small model read the prompt and replied with a JSON plan, `{ steps: [{ tool, input }], reason }`, of up to three steps. SmartAI checked the plan (unknown tools dropped, at most three steps, bad JSON fell back to one conversation step) and ran the steps in order, passing each step's text to the next through a `{previous}` placeholder.
 
-The planning logic is in `lib/ai/router.ts` and the executor in `app/api/assistant/route.ts`.
-
-### Choosing the planner model: Gemini vs Groq
+#### Choosing the planner model: Gemini vs Groq
 
 The planner only has to return a short JSON plan, so speed matters more than size. I compared the two options through the LLM gateway with `scripts/compare-planner.mjs`, which sends the real planner prompt for six requests to each route and checks the plan against the expected tools.
 
@@ -66,9 +51,47 @@ The planner only has to return a short JSON plan, so speed matters more than siz
 
 ![Terminal output of scripts/compare-planner.mjs: the default route gets 5 of 6 plans right with a 4.7 s median; the fast route gets 6 of 6 with a 0.6 s median](docs/planner-benchmark.png)
 
-The planner now uses the `fast` route, so a Smart Assistant request starts its first step about 4 seconds sooner. One run of six prompts on 2026-12-22, so it is a small sample. During that run Gemini Flash-Lite was overloaded, so the gateway served the `default` route from Gemini Flash instead, and one request timed out when Flash stalled. That is part of the result: it shows the gateway falling back, and why a fast first choice helps. Run `node scripts/compare-planner.mjs` (with `LLM_GATEWAY_URL` and `LLM_GATEWAY_KEY` in `.env.local`) to repeat it.
+The planner moved to the `fast` route, so a Smart Assistant request started its first step about 4 seconds sooner. The agent (version 2) kept that route. One run of six prompts on 2026-12-22, so it is a small sample. During that run Gemini Flash-Lite was overloaded, so the gateway served the `default` route from Gemini Flash instead, and one request timed out when Flash stalled. That is part of the result: it shows the gateway falling back, and why a fast first choice helps. Run `node scripts/compare-planner.mjs` (with `LLM_GATEWAY_URL` and `LLM_GATEWAY_KEY` in `.env.local`) to repeat it.
 
 The gateway also caches the `fast` route for an hour, so the same prompt asked again gets its plan back without a model call (measured in the gateway's README: 603 ms on the first request, 3 ms on a repeat).
+
+### What was missing
+
+The plan was fixed before anything ran. If the image service failed, the planner never found out, so it could not tell the user or try something else. A later step could not depend on what an earlier step actually produced beyond pasting its text forward. And the planner rewrote the user's prompt for every step, which once turned "write a haiku about rain" into a reply with no haiku in it.
+
+### Version 2: an agent loop
+
+```mermaid
+flowchart LR
+    P[Prompt] --> M{Model on Groq,<br/>via the gateway}
+    M -->|answers| A[Final answer]
+    M -->|calls a tool| T[write_code / generate_image / read_aloud]
+    T -->|result or error| M
+    M -.->|turn rejected| R[Retry once on Gemini,<br/>earlier steps as plain text]
+    R --> M
+```
+
+The model now works in a loop (`lib/ai/agent.ts`). It answers directly, or calls one of three tools and sees the result before deciding what to do next:
+
+- **Tools:** `write_code`, `generate_image` and `read_aloud`, described to the model as function definitions. Plain questions and writing get a direct answer.
+- **Limits:** at most 3 tool calls; the last turn is forced to answer (`tool_choice: "none"`), so a request can never loop.
+- **Failures go back to the model:** a failed tool comes back as an error message the model reads and reports, and an unknown tool name is rejected instead of crashing the request.
+- **Small messages:** images and audio are data URLs of hundreds of kilobytes, so the model only hears "the image was created and is shown to the user".
+- **If everything fails,** the user still gets a plain conversation answer.
+
+The page shows what the agent did under each answer, for example *"Agent: generate_image, then answered (2 model turns)"*. One request still costs one credit, and every model turn is logged on the Usage page as "Assistant agent".
+
+### Getting the agent right
+
+`scripts/agent-check.mjs` runs the real agent code against the real model through the gateway for 8 prompts (2 should be answered directly, 6 need a specific tool) and checks which tools it picked. Tools are simulated, so it spends no image or voice quota. Each run tags its prompts, so the gateway's cache cannot replay an earlier run.
+
+| Run | Right tools | What happened | Fix |
+|---|---|---|---|
+| 1 | 6 / 8 | Called `write_code` twice for one request; one chain failed with a 400 | Told the model not to repeat a tool that already succeeded, and retried a rejected turn once on another route |
+| 2 | 6 / 8 | Wrote code itself instead of using `write_code`; the retry still failed with a 400 | Found the cause: when a task switched from Groq to Gemini mid-way, Gemini 3 rejected tool calls it had not made (it expects its own signature on each). The retry now rewrites earlier steps as plain text, and the prompt says to always use `write_code` for code |
+| 3 | **8 / 8** | Median 1.3 s per request. One request hit the provider switch for real and was rescued by the retry | |
+
+Three runs of eight prompts on 2026-12-22, so a small sample, and results vary a little between runs. The loop itself is covered by 12 checks against a fake gateway: direct answers, single tools, chains, a failing tool, the step limit, an unknown tool, a rejected turn, and a provider switch. Run `node scripts/agent-check.mjs` (with `LLM_GATEWAY_URL` and `LLM_GATEWAY_KEY` in `.env.local`) to repeat it.
 
 ## Architecture
 
@@ -89,7 +112,7 @@ flowchart LR
 
 | Path | Purpose |
 |---|---|
-| `lib/ai/` | Provider clients and one module per capability (text, image, speech, vision, router). `llm.ts` sends text and vision calls through the gateway with a direct-Gemini fallback. Models are configured in `lib/ai/models.ts`. |
+| `lib/ai/` | Provider clients and one module per capability (text, image, speech, vision, and the Assistant's agent loop in `agent.ts`; `router.ts` is the version 1 planner, kept for `scripts/compare-planner.mjs`). `llm.ts` sends text and vision calls through the gateway with a direct-Gemini fallback. Models are configured in `lib/ai/models.ts`. |
 | `lib/guard.ts` | Shared auth and credit check used by every AI route |
 | `lib/usage.ts` | `trackUsage()` wraps each AI call and records latency, tokens, and success |
 | `lib/tools.ts` | Single list of tools used by the sidebar, dashboard, command menu, and landing page |

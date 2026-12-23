@@ -15,7 +15,7 @@ const TOOL_LABELS: Record<string, string> = {
   image: "Image",
   voice: "Voice",
   vision: "Vision",
-  "assistant-router": "Assistant router",
+  "assistant-router": "Assistant agent",
 };
 
 const DAYS = 30;
