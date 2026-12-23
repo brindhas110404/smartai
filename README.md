@@ -83,6 +83,12 @@ The model now works in a loop (`lib/ai/agent.ts`). It answers directly, or calls
 
 The page shows what the agent did under each answer, for example *"Agent: generate_image, then answered (2 model turns)"*. One request still costs one credit, and every model turn is logged on the Usage page as "Assistant agent".
 
+Two requests in the app on 2026-12-22, each showing the agent's trace under the prompt:
+
+| One tool | A chain: the model writes, then a tool reads it aloud |
+|---|---|
+| ![Smart Assistant: "draw a cat wearing a hat" calls generate_image, then answers](docs/agent-cat.png) | ![Smart Assistant: "write a haiku about the sea and read it aloud" writes the haiku, calls read_aloud, and shows the words under the audio](docs/agent-haiku.png) |
+
 ### Getting the agent right
 
 `scripts/agent-check.mjs` runs the real agent code against the real model through the gateway for 8 prompts (2 should be answered directly, 6 need a specific tool) and checks which tools it picked. Tools are simulated, so it spends no image or voice quota. Each run tags its prompts, so the gateway's cache cannot replay an earlier run.
