@@ -1,14 +1,16 @@
 # SmartAI
 
-An AI workspace built with Next.js 14. Users can chat, generate code, create images, turn text into speech, and ask questions about uploaded images. A **Smart Assistant** takes a single prompt, has a lightweight model plan one to three steps, and runs them as a chain (for example "write a poem and read it aloud" runs Conversation, then Voice). Every AI call is logged so users can see their own usage, latency, and token counts.
+[![tests](https://github.com/brindhas110404/smartai/actions/workflows/tests.yml/badge.svg)](https://github.com/brindhas110404/smartai/actions/workflows/tests.yml)
+
+An AI workspace built with Next.js 14. Users can chat, generate code, create images, turn text into speech, and ask questions about uploaded images. A **Smart Assistant** takes a single prompt and runs an agent: the model calls tools for code, images or speech, sees each result, and decides what to do next until it can answer (for example "write a poem and read it aloud" writes the poem, then calls the voice tool). Every AI call is logged so users can see their own usage, latency, and token counts.
 
 The whole stack runs on free tiers: Gemini for text and vision, Cloudflare Workers AI for images and speech, Neon for Postgres, and Stripe in test mode for subscriptions.
 
-Text, code, planning and vision calls go through my [LLM gateway](https://github.com/brindhas110404/llm-gateway), which falls back from Gemini Flash-Lite to Gemini Flash to Groq when a provider is down or rate-limited. If the gateway itself cannot answer in time (5 seconds for a plan, 8 seconds for a streamed reply to start, 15 seconds for a full answer, for example while its free host wakes up), SmartAI calls Gemini directly and skips the gateway for the next minute while it wakes, so the app never depends on it to work. An UptimeRobot ping every 5 minutes keeps the gateway awake, so this backup is rarely needed. You can watch SmartAI's live traffic on the gateway's [dashboard](https://llm-gateway-z6fa.onrender.com/dashboard).
+Text, code, agent and vision calls go through my [LLM gateway](https://github.com/brindhas110404/llm-gateway), which falls back from Gemini Flash-Lite to Gemini Flash to Groq when a provider is down or rate-limited. If the gateway itself cannot answer in time (5 seconds for a plan, 8 seconds for a streamed reply to start, 15 seconds for a full answer, for example while its free host wakes up), SmartAI calls Gemini directly and skips the gateway for the next minute while it wakes, so the app never depends on it to work. An UptimeRobot ping every 5 minutes keeps the gateway awake, so this backup is rarely needed. You can watch SmartAI's live traffic on the gateway's [dashboard](https://llm-gateway-z6fa.onrender.com/dashboard).
 
 ![SmartAI sends one Smart Assistant prompt; the LLM gateway dashboard counts two requests, the planner and the answer](docs/smartai-gateway-live.gif)
 
-*Recorded live on 2026-12-22: one Smart Assistant prompt in SmartAI (right) shows up as two requests on the gateway's dashboard (left), the plan and then the answer.*
+*Recorded live on 2026-12-22: one Smart Assistant prompt in SmartAI (right) shows up as two requests on the gateway's dashboard (left), the plan and then the answer. This was recorded with version 1 of the Smart Assistant (a planner); the agent that replaced it is described below.*
 
 ## Features
 
@@ -91,7 +93,13 @@ The page shows what the agent did under each answer, for example *"Agent: genera
 | 2 | 6 / 8 | Wrote code itself instead of using `write_code`; the retry still failed with a 400 | Found the cause: when a task switched from Groq to Gemini mid-way, Gemini 3 rejected tool calls it had not made (it expects its own signature on each). The retry now rewrites earlier steps as plain text, and the prompt says to always use `write_code` for code |
 | 3 | **8 / 8** | Median 1.3 s per request. One request hit the provider switch for real and was rescued by the retry | |
 
-Three runs of eight prompts on 2026-12-22, so a small sample, and results vary a little between runs. The loop itself is covered by 12 checks against a fake gateway: direct answers, single tools, chains, a failing tool, the step limit, an unknown tool, a rejected turn, and a provider switch. Run `node scripts/agent-check.mjs` (with `LLM_GATEWAY_URL` and `LLM_GATEWAY_KEY` in `.env.local`) to repeat it.
+Three runs of eight prompts on 2026-12-22, so a small sample, and results vary a little between runs. Run `node scripts/agent-check.mjs` (with `LLM_GATEWAY_URL` and `LLM_GATEWAY_KEY` in `.env.local`) to repeat it.
+
+### Testing the loop
+
+Until now SmartAI had no automated tests: changes were checked by hand in the app and by the benchmark scripts above. The agent is the part most likely to break quietly (a model that keeps calling tools, a tool that fails, a provider that rejects a turn), so it now has 12 tests in `tests/agent.test.mjs`. A fake gateway plays the model, so they need no API keys, cost nothing, and give the same result every run. They cover direct answers, one tool, chains, a failing tool, the 3-call limit, an unknown tool, a rejected turn, a provider switch, and that image data is never sent back to the model.
+
+GitHub Actions runs the type check, lint and these tests on every push (badge at the top). Run them locally with `npm test`.
 
 ## Architecture
 
