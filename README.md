@@ -83,6 +83,8 @@ The model now works in a loop (`lib/ai/agent.ts`). It answers directly, or calls
 
 The page shows what the agent did under each answer, for example *"Agent: generate_image, then answered (2 model turns)"*. One request still costs one credit, and every model turn is logged on the Usage page as "Assistant agent".
 
+#### Demo: the agent in the app
+
 Two requests in the app on 2026-12-22, each showing the agent's trace under the prompt:
 
 | One tool | A chain: the model writes, then a tool reads it aloud |
