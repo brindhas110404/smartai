@@ -56,6 +56,7 @@ const server = http.createServer((req, res) => {
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     const parsed = JSON.parse(body);
+    parsed.__cacheControl = req.headers["cache-control"] ?? "";
     requests.push(parsed);
     const out = model(parsed);
     res.writeHead(out === REJECT ? 400 : 200, { "content-type": "application/json" });
@@ -173,9 +174,13 @@ test("after a provider switch, the retry sends earlier steps as plain text", asy
   assert.ok(retry.messages.some((m) => String(m.content).includes("You called generate_image")));
 });
 
-test("offers the tools on every turn", () => {
+test("offers the tools and skips the gateway cache on every turn", () => {
+  // The fast route is cached for an hour; a cached turn would replay an old answer to a new user.
   assert.ok(requests.length > 0);
-  for (const b of requests) assert.equal(b.tools?.length, 3);
+  for (const b of requests) {
+    assert.equal(b.tools?.length, 3);
+    assert.match(b.__cacheControl, /no-cache/);
+  }
 });
 
 test("reports every successful model turn for usage logging", async () => {

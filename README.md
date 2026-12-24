@@ -80,6 +80,7 @@ The model now works in a loop (`lib/ai/agent.ts`). It answers directly, or calls
 - **Failures go back to the model:** a failed tool comes back as an error message the model reads and reports, and an unknown tool name is rejected instead of crashing the request.
 - **Small messages:** images and audio are data URLs of hundreds of kilobytes, so the model only hears "the image was created and is shown to the user".
 - **If everything fails,** the user still gets a plain conversation answer.
+- **Always fresh:** the gateway caches its `fast` route for an hour, which suited the planner (same prompt, same plan) but not an agent: a second person asking for the same haiku would have been handed the first person's. Every agent turn sends `Cache-Control: no-cache`, so the model answers each request anew.
 
 The page shows what the agent did under each answer, for example *"Agent: generate_image, then answered (2 model turns)"*. One request still costs one credit, and every model turn is logged on the Usage page as "Assistant agent".
 
@@ -105,7 +106,7 @@ Three runs of eight prompts on 2026-12-22, so a small sample, and results vary a
 
 ### Testing the loop
 
-Until now SmartAI had no automated tests: changes were checked by hand in the app and by the benchmark scripts above. The agent is the part most likely to break quietly (a model that keeps calling tools, a tool that fails, a provider that rejects a turn), so it now has 12 tests in `tests/agent.test.mjs`. A fake gateway plays the model, so they need no API keys, cost nothing, and give the same result every run. They cover direct answers, one tool, chains, a failing tool, the 3-call limit, an unknown tool, a rejected turn, a provider switch, and that image data is never sent back to the model.
+Until now SmartAI had no automated tests: changes were checked by hand in the app and by the benchmark scripts above. The agent is the part most likely to break quietly (a model that keeps calling tools, a tool that fails, a provider that rejects a turn), so it now has 12 tests in `tests/agent.test.mjs`. A fake gateway plays the model, so they need no API keys, cost nothing, and give the same result every run. They cover direct answers, one tool, chains, a failing tool, the 3-call limit, an unknown tool, a rejected turn, a provider switch, that image data is never sent back to the model, and that every turn skips the gateway's cache.
 
 GitHub Actions runs the type check, lint and these tests on every push (badge at the top). Run them locally with `npm test`.
 

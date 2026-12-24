@@ -143,7 +143,7 @@ export async function runAgent(
     const params = { messages, tools: AGENT_TOOLS, tool_choice: mustAnswer ? ("none" as const) : ("auto" as const) };
     let turnResult;
     try {
-      turnResult = await complete(route, params, MODELS.router, TURN_TIMEOUT_MS);
+      turnResult = await complete(route, params, MODELS.router, TURN_TIMEOUT_MS, false); // fresh, never a cached replay
     } catch (error: any) {
       // A provider can reject its own malformed tool call with a 400. The gateway returns 400s
       // without trying another provider (normally the request itself is bad), so retry this
@@ -152,7 +152,7 @@ export async function runAgent(
       // call can reject it (Gemini 3 expects its own signature on every earlier tool call).
       if (error?.status !== 400 || route === "default") throw error;
       trace.push("retried a rejected turn");
-      turnResult = await complete("default", { ...params, messages: asPlainText(messages) }, MODELS.router, TURN_TIMEOUT_MS);
+      turnResult = await complete("default", { ...params, messages: asPlainText(messages) }, MODELS.router, TURN_TIMEOUT_MS, false);
     }
     const { response, model } = turnResult;
     models.push(model);

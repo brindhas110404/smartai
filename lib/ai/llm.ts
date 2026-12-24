@@ -72,12 +72,18 @@ export async function complete(
   route: Route,
   params: Params,
   directModel: string = MODELS.text,
-  timeoutMs: number = FULL_ANSWER_TIMEOUT_MS
+  timeoutMs: number = FULL_ANSWER_TIMEOUT_MS,
+  // The gateway caches exact repeats on some routes (the fast route, for an hour). Callers whose
+  // answers should stay fresh, like the agent, pass false to send "Cache-Control: no-cache".
+  useCache: boolean = true
 ) {
   if (gateway && gatewayAvailable()) {
     try {
       const { data, response } = await gateway.chat.completions
-        .create({ ...params, model: route, stream: false }, { timeout: timeoutMs })
+        .create(
+          { ...params, model: route, stream: false },
+          { timeout: timeoutMs, ...(useCache ? {} : { headers: { "Cache-Control": "no-cache" } }) }
+        )
         .withResponse();
       return { response: data, model: `gateway/${response.headers.get("x-gateway-provider") ?? "unknown"}` };
     } catch (error: any) {
