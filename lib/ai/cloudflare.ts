@@ -1,5 +1,5 @@
 // Minimal client for Cloudflare Workers AI's REST API.
-export async function runCloudflareModel(model: string, input: Record<string, unknown>) {
+export async function runCloudflareModel(model: string, input: Record<string, unknown>, timeoutMs = 20_000) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
 
@@ -17,7 +17,7 @@ export async function runCloudflareModel(model: string, input: Record<string, un
       },
       body: JSON.stringify(input),
       // Fail fast with a clear error instead of hitting the 60-second function limit.
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     }
   );
 
